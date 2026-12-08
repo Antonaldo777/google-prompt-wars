@@ -1,13 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { AdminDashboard } from './components/AdminDashboard';
-import { AuthGate, type UserRole } from './components/AuthGate';
-import { DashboardOverview } from './components/DashboardOverview';
+import type { UserRole } from './components/AuthGate';
 import { Navbar, type PortalMode, type StudentTab } from './components/Navbar';
-import { OnboardingModal } from './components/OnboardingModal';
-import { PlacementTracker } from './components/PlacementTracker';
-import { PrepPlanView } from './components/PrepPlanView';
-import { QuizModule } from './components/QuizModule';
 import {
   DEMO_STUDENT_PROFILE,
   INITIAL_DRIVES,
@@ -34,6 +28,28 @@ import type {
   StudentProfile,
 } from './types';
 import { computeReadiness, generate30DayPlan } from './utils/engine';
+
+const AuthGate = lazy(() =>
+  import('./components/AuthGate').then((module) => ({ default: module.AuthGate }))
+);
+const AdminDashboard = lazy(() =>
+  import('./components/AdminDashboard').then((module) => ({ default: module.AdminDashboard }))
+);
+const DashboardOverview = lazy(() =>
+  import('./components/DashboardOverview').then((module) => ({ default: module.DashboardOverview }))
+);
+const OnboardingModal = lazy(() =>
+  import('./components/OnboardingModal').then((module) => ({ default: module.OnboardingModal }))
+);
+const PlacementTracker = lazy(() =>
+  import('./components/PlacementTracker').then((module) => ({ default: module.PlacementTracker }))
+);
+const PrepPlanView = lazy(() =>
+  import('./components/PrepPlanView').then((module) => ({ default: module.PrepPlanView }))
+);
+const QuizModule = lazy(() =>
+  import('./components/QuizModule').then((module) => ({ default: module.QuizModule }))
+);
 
 const STORAGE_KEYS = {
   profile: 'campusedge_profile_v1',
@@ -250,9 +266,9 @@ export function App() {
 
   if (authState === 'loading') {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center" role="status" aria-live="polite">
         <div className="text-center space-y-2">
-          <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto" aria-hidden="true" />
           <p className="text-xs font-semibold text-slate-500">
             Loading CampusEdge workspace...
           </p>
@@ -263,15 +279,24 @@ export function App() {
 
   if (authState === 'signed_out') {
     return (
-      <AuthGate
-        onDemoLogin={handleDemoLogin}
-        onAuthSuccess={handleAuthSuccess}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-slate-50 flex items-center justify-center" role="status">
+            Loading sign-in...
+          </div>
+        }
+      >
+        <AuthGate
+          onDemoLogin={handleDemoLogin}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      </Suspense>
     );
   }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Navbar
         portalMode={portalMode}
         setPortalMode={setPortalMode}
@@ -285,8 +310,15 @@ export function App() {
         onSignOut={handleSignOut}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {portalMode === 'student' ? (
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <Suspense
+          fallback={
+            <div className="py-12 text-center text-sm text-slate-500" role="status">
+              Loading workspace...
+            </div>
+          }
+        >
+          {portalMode === 'student' ? (
           <>
             {activeTab === 'overview' && (
               <DashboardOverview
@@ -323,23 +355,26 @@ export function App() {
               />
             )}
           </>
-        ) : (
+          ) : (
           <AdminDashboard
             activeStudent={profile}
             activeReadiness={readiness}
             activeApplicationsCount={activeApplicationsCount}
             liveCohortStudents={liveCohort}
           />
-        )}
+          )}
+        </Suspense>
       </main>
 
       {showOnboarding && (
-        <OnboardingModal
-          initialProfile={profile}
-          isFirstRun={!profile.onboardingComplete}
-          onComplete={handleCompleteOnboarding}
-          onClose={() => setShowOnboarding(false)}
-        />
+        <Suspense fallback={null}>
+          <OnboardingModal
+            initialProfile={profile}
+            isFirstRun={!profile.onboardingComplete}
+            onComplete={handleCompleteOnboarding}
+            onClose={() => setShowOnboarding(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -122,7 +122,14 @@ export const PrepPlanView: React.FC<PrepPlanViewProps> = ({
           </div>
         </div>
 
-        <div className="w-full h-2.5 rounded-full bg-slate-100 mt-4 overflow-hidden">
+        <div
+          className="w-full h-2.5 rounded-full bg-slate-100 mt-4 overflow-hidden"
+          role="progressbar"
+          aria-label="Overall preparation task progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct}
+        >
           <div
             className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 transition-all duration-500"
             style={{ width: `${progressPct}%` }}
@@ -145,6 +152,7 @@ export const PrepPlanView: React.FC<PrepPlanViewProps> = ({
               <button
                 key={w}
                 onClick={() => setSelectedWeek(w)}
+                aria-pressed={active}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? 'bg-indigo-600 text-white shadow-xs'
@@ -163,6 +171,7 @@ export const PrepPlanView: React.FC<PrepPlanViewProps> = ({
               <button
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
+                aria-pressed={categoryFilter === cat}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                   categoryFilter === cat
                     ? 'bg-slate-900 text-white border-slate-900'
@@ -227,6 +236,8 @@ export const PrepPlanView: React.FC<PrepPlanViewProps> = ({
                     <button
                       key={task.id}
                       onClick={() => onToggleTask(dayObj.day, task.id)}
+                      aria-pressed={task.completed}
+                      aria-label={`${task.completed ? 'Mark incomplete' : 'Mark complete'}: ${task.title}`}
                       className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
                         task.completed
                           ? 'bg-slate-50 border-slate-200/70 opacity-75'

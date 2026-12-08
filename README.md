@@ -46,7 +46,53 @@ Within the **Campus Environment** (career development, placement preparation, an
 | **Authentication** | Firebase Authentication (Email/Password + Google Sign-In) |
 | **Database** | Cloud Firestore with role-based Security Rules (`firestore.rules`) |
 | **AI Integration** | Firebase AI Logic (`firebase/ai`) + Google Gemini (`gemini-2.5-flash`) |
+| **Testing** | Vitest, React Testing Library, Jest DOM, jsdom, and Jest Axe |
 | **Deployment** | Vercel (Frontend SPA) & Firebase Hosting (`firebase.json`) |
+
+---
+
+## Changes Added After the Second Submission
+
+The second submission was strengthened with a focused quality, testing, accessibility, performance, and security pass:
+
+### Accessibility Improvements
+- Added a **Skip to main content** link for keyboard and screen-reader users.
+- Added visible `:focus-visible` styles and reduced-motion support.
+- Added accessible names to icon-only actions, form controls, filters, search fields, and dialog close buttons.
+- Added labels and autocomplete attributes to authentication and profile form fields.
+- Added correct ARIA states to role selectors, tabs, toggle buttons, progress indicators, timed quiz controls, and option selection.
+- Converted student detail access from a pointer-only table interaction into keyboard-accessible named buttons.
+- Added modal dialog semantics with `aria-modal`, dialog titles, focus trapping, Escape-key closing, and focus restoration.
+- Added `role="status"` and live loading/error feedback for important asynchronous states.
+
+### Testing Improvements
+- Added Vitest as the project test runner.
+- Added React Testing Library and user-event support for component behavior tests.
+- Added Jest DOM matchers and Jest Axe for automated accessibility validation.
+- Added tests for:
+  - Resume skill, link, metrics, and word-count detection.
+  - Readiness-score boundaries and quiz-driven readiness changes.
+  - 30-day plan structure and unique task identifiers.
+  - Authentication demo controls and automated accessibility violations.
+
+### Code Quality and Reliability Improvements
+- Replaced a fixed placement-deadline reference date with the real current date.
+- Reworked the quiz timer to stop safely at zero and submit exactly once.
+- Added reusable dialog keyboard-management logic instead of duplicating modal behavior.
+- Added TypeScript and production build validation for test and component changes.
+- Added lazy loading for major student, admin, authentication, and onboarding views to split the production bundle.
+
+### Security and Dependency Improvements
+- Added a compatible npm override for `@grpc/grpc-js@1.14.7`.
+- Verified the production dependency tree with `npm audit --omit=dev`.
+- The production dependency audit now reports **0 vulnerabilities**.
+
+### Validation Results
+- **Unit/component tests:** 6 tests passing across 2 test files.
+- **Production build:** Passing.
+- **Production preview:** Returns HTTP 200.
+- **Automated Axe check:** Auth/demo screen has no detected accessibility violations.
+- **Oxlint:** The source lint command is configured, but native Oxlint execution may be blocked by Windows Application Control or a missing native binding in restricted environments.
 
 ---
 
@@ -88,6 +134,22 @@ Within the **Campus Environment** (career development, placement preparation, an
 4. **Build for production**:
    ```bash
    npm run build
+   ```
+5. **Run automated tests**:
+   ```bash
+   npm run test:run
+   ```
+6. **Run tests in watch mode**:
+   ```bash
+   npm test
+   ```
+7. **Run the lint check**:
+   ```bash
+   npm run lint
+   ```
+8. **Preview the production build**:
+   ```bash
+   npm run preview
    ```
 
 ---

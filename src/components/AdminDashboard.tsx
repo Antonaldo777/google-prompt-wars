@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { COHORT_SEED_STUDENTS } from '../data/seedData';
 import type { CohortStudent, ReadinessBreakdown, StudentProfile } from '../types';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 interface AdminDashboardProps {
   activeStudent: StudentProfile;
@@ -25,10 +26,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   activeApplicationsCount,
   liveCohortStudents,
 }) => {
+  const studentDialogRef = useRef<HTMLDivElement>(null);
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [tierFilter, setTierFilter] = useState<'All' | 'Ready' | 'Needs Focus' | 'Critical'>('All');
   const [search, setSearch] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<CohortStudent | null>(null);
+  useDialogAccessibility(studentDialogRef, Boolean(selectedStudent), () => setSelectedStudent(null));
 
   // Merge the active student live into the cohort so placement-cell reflects real-time changes
   const activeCohortEntry: CohortStudent = {
@@ -207,7 +210,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </span>
                   <span className="font-bold text-slate-900">{b.avg}%</span>
                 </div>
-                <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="w-full h-3 rounded-full bg-slate-100 overflow-hidden"
+                  role="progressbar"
+                  aria-label={`${b.branch} average readiness`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={b.avg}
+                >
                   <div
                     className={`h-full rounded-full ${
                       b.avg >= 75
@@ -247,7 +257,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {count} students ({pct}%)
                     </span>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-rose-50 overflow-hidden">
+                  <div
+                    className="w-full h-2.5 rounded-full bg-rose-50 overflow-hidden"
+                    role="progressbar"
+                    aria-label={`${skill} missing skill percentage`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                  >
                     <div
                       className="h-full rounded-full bg-rose-500"
                       style={{ width: `${pct}%` }}
@@ -275,6 +292,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                aria-label="Search student or role"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -283,6 +301,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               />
             </div>
             <select
+              aria-label="Filter by branch"
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
               className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
@@ -295,6 +314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               ))}
             </select>
             <select
+              aria-label="Filter by readiness tier"
               value={tierFilter}
               onChange={(e) =>
                 setTierFilter(e.target.value as 'All' | 'Ready' | 'Needs Focus' | 'Critical')
@@ -335,7 +355,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="hover:bg-indigo-50/30 transition-colors cursor-pointer"
                 >
                   <td className="py-3.5 px-5 font-bold text-slate-900">
-                    {stu.name}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudent(stu)}
+                      className="font-bold text-slate-900 text-left cursor-pointer"
+                      aria-label={`Inspect ${stu.name}, ${stu.readiness}% ready`}
+                    >
+                      {stu.name}
+                    </button>
                   </td>
                   <td className="py-3.5 px-4 text-slate-600">
                     {stu.branch} • <span className="font-semibold">{stu.cgpa}</span>
@@ -383,10 +410,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Student Detail Modal */}
       {selectedStudent && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+          <div ref={studentDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="student-detail-title" className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">
+                <h3 id="student-detail-title" className="text-lg font-bold text-slate-900">
                   {selectedStudent.name}
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -396,6 +423,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
               <button
                 onClick={() => setSelectedStudent(null)}
+                aria-label="Close student details"
                 className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -415,7 +443,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className="font-semibold text-slate-700">{m.label}</span>
                     <span className="font-bold text-slate-900">{m.val}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="w-full h-2 rounded-full bg-slate-100 overflow-hidden"
+                    role="progressbar"
+                    aria-label={`${m.label} score`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={m.val}
+                  >
                     <div
                       className="h-full rounded-full bg-indigo-600"
                       style={{ width: `${m.val}%` }}

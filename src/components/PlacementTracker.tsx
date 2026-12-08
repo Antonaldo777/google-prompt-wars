@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Briefcase,
   CalendarClock,
@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { DriveStatus, PlacementDrive, StudentProfile } from '../types';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 interface PlacementTrackerProps {
   profile: StudentProfile;
@@ -31,6 +32,7 @@ export const PlacementTracker: React.FC<PlacementTrackerProps> = ({
   onUpdateStatus,
   onAddDrive,
 }) => {
+  const addDriveDialogRef = useRef<HTMLFormElement>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<DriveStatus | 'All'>('All');
   const [onlyEligible, setOnlyEligible] = useState(false);
@@ -43,11 +45,13 @@ export const PlacementTracker: React.FC<PlacementTrackerProps> = ({
   const [deadline, setDeadline] = useState('2026-12-18');
   const [minCgpa, setMinCgpa] = useState('7.0');
   const [location, setLocation] = useState('Bengaluru');
+  useDialogAccessibility(addDriveDialogRef, showAddModal, showAddModal ? () => setShowAddModal(false) : undefined);
 
   const studentSkills = new Set(profile.skills.map((s) => s.toLowerCase()));
 
   const getDaysLeft = (dateStr: string) => {
-    const today = new Date('2026-12-07T00:00:00');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const target = new Date(`${dateStr}T00:00:00`);
     return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
   };
@@ -109,6 +113,7 @@ export const PlacementTracker: React.FC<PlacementTrackerProps> = ({
           <div className="relative flex-1 max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              aria-label="Search company or role"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -131,6 +136,7 @@ export const PlacementTracker: React.FC<PlacementTrackerProps> = ({
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
+                aria-pressed={statusFilter === st}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                   statusFilter === st
                     ? 'bg-slate-900 text-white border-slate-900'
@@ -251,6 +257,7 @@ export const PlacementTracker: React.FC<PlacementTrackerProps> = ({
                   Application Status
                 </span>
                 <select
+                  aria-label={`Application status for ${drive.company}`}
                   value={drive.status}
                   onChange={(e) =>
                     onUpdateStatus(drive.id, e.target.value as DriveStatus)
@@ -271,18 +278,24 @@ export const PlacementTracker: React.FC<PlacementTrackerProps> = ({
 
       {/* Add Drive Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" role="presentation">
           <form
+            ref={addDriveDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-drive-title"
             onSubmit={handleCreateDrive}
             className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 id="add-drive-title" className="text-base font-bold text-slate-900">
                 Add Placement Drive
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
+                aria-label="Close add drive dialog"
                 className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />

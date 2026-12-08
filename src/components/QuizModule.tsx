@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -32,16 +32,11 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
 
   useEffect(() => {
     if (quizState !== 'running') return;
-    if (secondsLeft <= 0) {
-      handleSubmitQuiz();
-      return;
-    }
     const timer = setInterval(() => {
-      setSecondsLeft((s) => s - 1);
+      setSecondsLeft((seconds) => Math.max(0, seconds - 1));
     }, 1000);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quizState, secondsLeft]);
+  }, [quizState]);
 
   const startQuiz = (track: QuizTrack) => {
     let pool = QUIZ_BANK;
@@ -66,7 +61,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
     setLastAttempt(null);
   };
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = useCallback(() => {
     let correctCount = 0;
     const topicBreakdown: Record<string, { correct: number; total: number }> = {};
 
@@ -97,7 +92,13 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
     setLastAttempt(attempt);
     setQuizState('submitted');
     onCompleteQuiz(attempt);
-  };
+  }, [activeQuestions, answers, onCompleteQuiz, selectedTrack, secondsLeft, startTimeSec]);
+
+  useEffect(() => {
+    if (quizState === 'running' && secondsLeft === 0) {
+      handleSubmitQuiz();
+    }
+  }, [handleSubmitQuiz, quizState, secondsLeft]);
 
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -143,6 +144,8 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
           <button
             onClick={() => setSubTab('quiz')}
+            role="tab"
+            aria-selected={subTab === 'quiz'}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               subTab === 'quiz'
                 ? 'bg-white text-indigo-700 shadow-xs'
@@ -153,6 +156,8 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
           </button>
           <button
             onClick={() => setSubTab('analytics')}
+            role="tab"
+            aria-selected={subTab === 'analytics'}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               subTab === 'analytics'
                 ? 'bg-white text-indigo-700 shadow-xs'
@@ -232,6 +237,9 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
             </div>
             <div className="flex items-center gap-3">
               <div
+                role="timer"
+                aria-live="polite"
+                aria-label={`Time remaining: ${formatTime(secondsLeft)}`}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold border ${
                   secondsLeft < 60
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
@@ -272,6 +280,8 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                       <button
                         key={optIdx}
                         type="button"
+                        role="radio"
+                        aria-checked={selected}
                         onClick={() => setAnswers({ ...answers, [q.id]: optIdx })}
                         className={`text-left px-3.5 py-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                           selected
@@ -436,7 +446,14 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                       {item.correct}/{item.total} ({item.pct}%)
                     </span>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden"
+                    role="progressbar"
+                    aria-label={`${item.topic} accuracy`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={item.pct}
+                  >
                     <div
                       className={`h-full rounded-full ${
                         item.pct >= 75

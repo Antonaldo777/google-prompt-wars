@@ -282,7 +282,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   {p.score}%
                 </p>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="w-full h-2 rounded-full bg-slate-200 overflow-hidden"
+                role="progressbar"
+                aria-label={`${p.label} readiness`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={p.score}
+              >
                 <div
                   className={`h-full rounded-full ${p.bar} transition-all duration-500`}
                   style={{ width: `${p.score}%` }}

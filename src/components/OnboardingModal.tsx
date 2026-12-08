@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,7 @@ import {
 import type { ProjectItem, StudentProfile, TargetRole } from '../types';
 import { aiExtractSkillsFromResume } from '../services/aiService';
 import { extractSkillsFromResume } from '../utils/engine';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 interface OnboardingModalProps {
   initialProfile: StudentProfile;
@@ -36,6 +37,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onComplete,
   onClose,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(1);
   const [profile, setProfile] = useState<StudentProfile>(initialProfile);
   const [extractMessage, setExtractMessage] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [projDesc, setProjDesc] = useState('');
   const [projLive, setProjLive] = useState(false);
   const [projMetrics, setProjMetrics] = useState(false);
+  useDialogAccessibility(dialogRef, true, onClose);
 
   const handleLoadDemo = () => {
     const demo: StudentProfile = { ...DEMO_STUDENT_PROFILE, onboardingComplete: true };
@@ -157,14 +160,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" role="presentation">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-8">
         {/* Header */}
         <div className="px-6 py-5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-indigo-200" />
-              <h2 className="text-xl font-bold">
+              <h2 id="onboarding-title" className="text-xl font-bold">
                 {isFirstRun ? 'Welcome to CampusEdge' : 'Update Student Profile & Goals'}
               </h2>
             </div>
@@ -184,6 +187,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             {!isFirstRun && onClose && (
               <button
                 onClick={onClose}
+                aria-label="Close profile editor"
                 className="p-1.5 rounded-lg hover:bg-white/15 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -221,10 +225,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           {step === 1 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="profile-name" className="block text-xs font-semibold text-slate-700 mb-1">
                   Full Name
                 </label>
                 <input
+                  id="profile-name"
                   type="text"
                   value={profile.name}
                   onChange={(e) => setProfile({ ...profile, name: e.target.value })}
@@ -233,10 +238,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="profile-email" className="block text-xs font-semibold text-slate-700 mb-1">
                   College Email
                 </label>
                 <input
+                  id="profile-email"
                   type="email"
                   value={profile.email}
                   onChange={(e) => setProfile({ ...profile, email: e.target.value })}
@@ -244,10 +250,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="profile-branch" className="block text-xs font-semibold text-slate-700 mb-1">
                   Branch / Department
                 </label>
                 <select
+                  id="profile-branch"
                   value={profile.branch}
                   onChange={(e) => setProfile({ ...profile, branch: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -260,10 +267,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="profile-year" className="block text-xs font-semibold text-slate-700 mb-1">
                   Academic Year
                 </label>
                 <select
+                  id="profile-year"
                   value={profile.year}
                   onChange={(e) => setProfile({ ...profile, year: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -274,10 +282,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="profile-cgpa" className="block text-xs font-semibold text-slate-700 mb-1">
                   Current CGPA (out of 10)
                 </label>
                 <input
+                  id="profile-cgpa"
                   type="number"
                   step="0.1"
                   min="4"
@@ -340,7 +349,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label htmlFor="resume-content" className="text-xs font-semibold text-slate-700">
                     Resume Summary / Content
                   </label>
                   <button
@@ -354,6 +363,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   </button>
                 </div>
                 <textarea
+                  id="resume-content"
                   rows={7}
                   value={profile.resumeText}
                   onChange={(e) => setProfile({ ...profile, resumeText: e.target.value })}
@@ -432,6 +442,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       <button
                         type="button"
                         onClick={() => removeProject(proj.id)}
+                        aria-label={`Remove project ${proj.title}`}
                         className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -445,6 +456,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="text"
+                      aria-label="Project title"
                       value={projTitle}
                       onChange={(e) => setProjTitle(e.target.value)}
                       placeholder="Add project title..."
@@ -452,6 +464,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     />
                     <input
                       type="text"
+                      aria-label="Project impact summary"
                       value={projDesc}
                       onChange={(e) => setProjDesc(e.target.value)}
                       placeholder="Short impact summary..."

@@ -71,13 +71,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Center Navigation (Student Portal) */}
         {portalMode === 'student' ? (
-          <nav className="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
+          <nav aria-label="Student sections" className="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                     active
                       ? 'bg-white text-indigo-700 shadow-sm'
@@ -122,6 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
               <button
                 onClick={() => setPortalMode('student')}
+                aria-pressed={portalMode === 'student'}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                   portalMode === 'student'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -132,6 +134,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
               <button
                 onClick={() => setPortalMode('admin')}
+                aria-pressed={portalMode === 'admin'}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                   portalMode === 'admin'
                     ? 'bg-indigo-600 text-white shadow-xs'
@@ -145,6 +148,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             onClick={onSignOut}
+            aria-label="Sign out"
             className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
             title="Sign Out"
           >

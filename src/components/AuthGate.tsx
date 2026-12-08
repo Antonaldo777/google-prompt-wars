@@ -118,10 +118,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               Sign in as
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sign in role">
               <button
                 type="button"
                 onClick={() => setRole('student')}
+                role="radio"
+                aria-checked={role === 'student'}
                 className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                   role === 'student'
                     ? 'bg-indigo-600 text-white border-indigo-600'
@@ -134,6 +136,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               <button
                 type="button"
                 onClick={() => setRole('admin')}
+                role="radio"
+                aria-checked={role === 'admin'}
                 className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                   role === 'admin'
                     ? 'bg-emerald-600 text-white border-emerald-600'
@@ -151,11 +155,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               <form onSubmit={handleEmailAuth} className="space-y-3">
                 {mode === 'signup' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="full-name" className="block text-xs font-semibold text-slate-700 mb-1">
                       Full Name
                     </label>
                     <input
+                      id="full-name"
                       type="text"
+                      autoComplete="name"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -166,13 +172,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="email" className="block text-xs font-semibold text-slate-700 mb-1">
                     Email
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id="email"
                       type="email"
+                      autoComplete="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -183,13 +191,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="password" className="block text-xs font-semibold text-slate-700 mb-1">
                     Password
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id="password"
                       type="password"
+                      autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                       required
                       minLength={6}
                       value={password}
@@ -201,7 +211,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </div>
 
                 {error && (
-                  <p className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl">
+                  <p role="alert" className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl">
                     {error}
                   </p>
                 )}
