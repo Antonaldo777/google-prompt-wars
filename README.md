@@ -94,7 +94,7 @@ Within the **Campus Environment** (career development, placement preparation, an
 
 ## Deployment
 
-### Option A: Vercel (Recommended for Frontend)
+### Vercel 
 1. Push the repository to GitHub (`.env.local` is gitignored).
 2. Import the project in [Vercel](https://vercel.com) (Framework: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
 3. Add all `VITE_FIREBASE_*` and `VITE_GEMINI_MODEL` variables under **Project Settings → Environment Variables**.
