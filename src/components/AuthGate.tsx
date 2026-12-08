@@ -6,7 +6,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { GraduationCap, Lock, Mail, ShieldCheck, Sparkles, User } from 'lucide-react';
-import { auth, isFirebaseConfigured } from '../lib/firebase';
+import { auth, isFirebaseConfigured, missingFirebaseKeys } from '../lib/firebase';
 
 export type UserRole = 'student' | 'admin';
 
@@ -99,10 +99,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
         <div className="p-6 space-y-5">
           {!isFirebaseConfigured && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-              <p className="font-bold">Firebase Config Not Detected</p>
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+              <p className="font-bold">Firebase Config Not Detected in Build</p>
               <p className="text-amber-800">
-                Add your keys to <code className="font-mono bg-amber-100 px-1 rounded">.env.local</code> to enable live Firebase Auth, Firestore & Gemini AI—or explore right now in Demo Mode.
+                Missing at build time:{' '}
+                <code className="font-mono bg-amber-100 px-1 rounded">
+                  {missingFirebaseKeys.join(', ') || 'VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID'}
+                </code>
+              </p>
+              <p className="text-amber-800">
+                On Vercel, add all <code className="font-mono bg-amber-100 px-1 rounded">VITE_FIREBASE_*</code> variables to <strong>Production</strong> and click <strong>Redeploy</strong> (Vite reads them at build time).
               </p>
             </div>
           )}
@@ -261,14 +267,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => onDemoLogin(role)}
-            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
-            Enter Local Demo Mode ({role === 'admin' ? 'Placement Cell' : 'Student'})
-          </button>
+          {!isFirebaseConfigured ? (
+            <button
+              type="button"
+              onClick={() => onDemoLogin(role)}
+              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+              Enter Local Demo Mode ({role === 'admin' ? 'Placement Cell' : 'Student'})
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onDemoLogin(role)}
+              className="w-full py-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-50 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3" />
+              Continue in Offline Demo Mode instead
+            </button>
+          )}
         </div>
       </div>
     </div>
