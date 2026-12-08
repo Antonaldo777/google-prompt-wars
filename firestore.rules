@@ -1,0 +1,375 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (CampusEdge)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (matches request.auth.uid)
+// Fields:
+//   - email: string (required, valid email, <= 320 chars)
+//   - name: string (required, 1..120 chars)
+//   - role: string (required, 'student' | 'admin'; client create locked to 'student', immutable on update)
+//   - createdAt: timestamp (required, immutable on update)
+//
+// Collection: students
+// Document ID: {uid} (matches request.auth.uid)
+// Fields:
+//   - id: string (required, must equal {uid}, immutable)
+//   - name: string (required, 1..120 chars)
+//   - email: string (required, valid email, <= 320 chars)
+//   - branch: string (required, 1..100 chars)
+//   - year: string (required, 1..40 chars)
+//   - cgpa: number (required, 0..10)
+//   - targetRole: string (required, 1..80 chars)
+//   - targetCompanies: list (required, <= 30 items)
+//   - skills: list (required, <= 100 items)
+//   - projects: list (required, <= 30 items)
+//   - resumeText: string (required, <= 50000 chars)
+//   - resumeFileName: string (optional, <= 255 chars)
+//   - communicationSelfRating: number (required, 1..5)
+//   - onboardingComplete: bool (required)
+//   - readinessSummary: map (required; overall, coding, aptitude, communication, resume, projectEvidence in 0..100, missingSkills list <= 100)
+//   - applicationsCount: number (required, 0..500)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: students/{uid}/meta
+// Document ID: {docId} (e.g., 'plan')
+// Fields:
+//   - days: list (required, <= 90 items)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: students/{uid}/quizAttempts
+// Document ID: {attemptId}
+// Fields:
+//   - id: string (required, must equal {attemptId}, <= 128 chars)
+//   - date: string (required, 1..64 chars)
+//   - track: string (required, 'Mixed Diagnostic' | 'Coding & DSA' | 'Aptitude & Logic')
+//   - score: number (required, 0..total)
+//   - total: number (required, > 0, <= 500)
+//   - percentage: number (required, 0..100)
+//   - timeSpentSec: number (required, 0..86400)
+//   - topicBreakdown: map (required, <= 50 keys)
+//   - createdAt: timestamp (required)
+//
+// Subcollection: students/{uid}/applications
+// Document ID: {driveId}
+// Fields:
+//   - status: string (required, 'Upcoming' | 'Applied' | 'Shortlisted' | 'Interviewing' | 'Rejected')
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: students/{uid}/customDrives
+// Document ID: {driveId}
+// Fields:
+//   - id: string (required, must equal {driveId}, <= 128 chars, immutable)
+//   - company: string (required, 1..120 chars)
+//   - role: string (required, 1..120 chars)
+//   - packageLpa: string (required, 1..40 chars)
+//   - deadline: string (required, 1..32 chars)
+//   - driveDate: string (required, 1..32 chars)
+//   - minCgpa: number (required, 0..10)
+//   - requiredSkills: list (required, <= 50 items)
+//   - location: string (required, 1..120 chars)
+//   - status: string (required, 'Upcoming' | 'Applied' | 'Shortlisted' | 'Interviewing' | 'Rejected')
+//   - notes: string (optional, <= 2000 chars)
+//   - createdAt: timestamp (required, immutable)
+//
+// Collection: placement_drives
+// Document ID: {driveId}
+// Fields:
+//   - id: string (required, must equal {driveId}, <= 128 chars, immutable)
+//   - company: string (required, 1..120 chars)
+//   - role: string (required, 1..120 chars)
+//   - packageLpa: string (required, 1..40 chars)
+//   - deadline: string (required, 1..32 chars)
+//   - driveDate: string (required, 1..32 chars)
+//   - minCgpa: number (required, 0..10)
+//   - requiredSkills: list (required, <= 50 items)
+//   - location: string (required, 1..120 chars)
+//   - status: string (required, 'Upcoming' | 'Applied' | 'Shortlisted' | 'Interviewing' | 'Rejected')
+//   - notes: string (optional, <= 2000 chars)
+//   - createdAt: timestamp (optional)
+//   - updatedAt: timestamp (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringValue(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 320 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidScore100(val) {
+      return val is number && val >= 0 && val <= 100;
+    }
+
+    function isValidDriveStatus(status) {
+      return status in ['Upcoming', 'Applied', 'Shortlisted', 'Interviewing', 'Rejected'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in both create and update)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['email', 'name', 'role', 'createdAt']) &&
+        hasRequiredFields(['email', 'name', 'role', 'createdAt']) &&
+        isValidEmail(data.email) &&
+        validStringValue(data.name, 1, 120) &&
+        data.role in ['student', 'admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReadinessSummary(summary) {
+      return summary is map &&
+        summary.keys().hasOnly([
+          'overall', 'coding', 'aptitude', 'communication',
+          'resume', 'projectEvidence', 'missingSkills'
+        ]) &&
+        summary.keys().hasAll([
+          'overall', 'coding', 'aptitude', 'communication',
+          'resume', 'projectEvidence', 'missingSkills'
+        ]) &&
+        isValidScore100(summary.overall) &&
+        isValidScore100(summary.coding) &&
+        isValidScore100(summary.aptitude) &&
+        isValidScore100(summary.communication) &&
+        isValidScore100(summary.resume) &&
+        isValidScore100(summary.projectEvidence) &&
+        summary.missingSkills is list &&
+        summary.missingSkills.size() <= 100;
+    }
+
+    function isValidStudent(data, uid) {
+      return hasOnlyAllowedFields([
+          'id', 'name', 'email', 'branch', 'year', 'cgpa', 'targetRole',
+          'targetCompanies', 'skills', 'projects', 'resumeText', 'resumeFileName',
+          'communicationSelfRating', 'onboardingComplete', 'readinessSummary',
+          'applicationsCount', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'name', 'email', 'branch', 'year', 'cgpa', 'targetRole',
+          'targetCompanies', 'skills', 'projects', 'resumeText',
+          'communicationSelfRating', 'onboardingComplete', 'readinessSummary',
+          'applicationsCount', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == uid &&
+        validStringValue(data.name, 1, 120) &&
+        isValidEmail(data.email) &&
+        validStringValue(data.branch, 1, 100) &&
+        validStringValue(data.year, 1, 40) &&
+        data.cgpa is number && data.cgpa >= 0 && data.cgpa <= 10 &&
+        validStringValue(data.targetRole, 1, 80) &&
+        data.targetCompanies is list && data.targetCompanies.size() <= 30 &&
+        data.skills is list && data.skills.size() <= 100 &&
+        data.projects is list && data.projects.size() <= 30 &&
+        data.resumeText is string && data.resumeText.size() <= 50000 &&
+        isValidOptionalString('resumeFileName', 0, 255) &&
+        data.communicationSelfRating is number &&
+        data.communicationSelfRating >= 1 && data.communicationSelfRating <= 5 &&
+        data.onboardingComplete is bool &&
+        isValidReadinessSummary(data.readinessSummary) &&
+        data.applicationsCount is number &&
+        data.applicationsCount >= 0 && data.applicationsCount <= 500 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMetaPlan(data) {
+      return hasOnlyAllowedFields(['days', 'updatedAt']) &&
+        hasRequiredFields(['days', 'updatedAt']) &&
+        data.days is list && data.days.size() <= 90 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, attemptId) {
+      return hasOnlyAllowedFields([
+          'id', 'date', 'track', 'score', 'total', 'percentage',
+          'timeSpentSec', 'topicBreakdown', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'date', 'track', 'score', 'total', 'percentage',
+          'timeSpentSec', 'topicBreakdown', 'createdAt'
+        ]) &&
+        data.id is string && data.id == attemptId && data.id.size() <= 128 &&
+        validStringValue(data.date, 1, 64) &&
+        data.track in ['Mixed Diagnostic', 'Coding & DSA', 'Aptitude & Logic'] &&
+        data.total is number && data.total > 0 && data.total <= 500 &&
+        data.score is number && data.score >= 0 && data.score <= data.total &&
+        data.percentage is number && data.percentage >= 0 && data.percentage <= 100 &&
+        data.timeSpentSec is number && data.timeSpentSec >= 0 && data.timeSpentSec <= 86400 &&
+        data.topicBreakdown is map && data.topicBreakdown.size() <= 50 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return hasOnlyAllowedFields(['status', 'updatedAt']) &&
+        hasRequiredFields(['status', 'updatedAt']) &&
+        isValidDriveStatus(data.status) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDriveFields(data, driveId) {
+      return hasRequiredFields([
+          'id', 'company', 'role', 'packageLpa', 'deadline', 'driveDate',
+          'minCgpa', 'requiredSkills', 'location', 'status'
+        ]) &&
+        data.id is string && data.id == driveId && data.id.size() <= 128 &&
+        validStringValue(data.company, 1, 120) &&
+        validStringValue(data.role, 1, 120) &&
+        validStringValue(data.packageLpa, 1, 40) &&
+        validStringValue(data.deadline, 1, 32) &&
+        validStringValue(data.driveDate, 1, 32) &&
+        data.minCgpa is number && data.minCgpa >= 0 && data.minCgpa <= 10 &&
+        data.requiredSkills is list && data.requiredSkills.size() <= 50 &&
+        validStringValue(data.location, 1, 120) &&
+        isValidDriveStatus(data.status) &&
+        isValidOptionalString('notes', 0, 2000);
+    }
+
+    function isValidCustomDrive(data, driveId) {
+      return hasOnlyAllowedFields([
+          'id', 'company', 'role', 'packageLpa', 'deadline', 'driveDate',
+          'minCgpa', 'requiredSkills', 'location', 'status', 'notes', 'createdAt'
+        ]) &&
+        hasRequiredFields(['createdAt']) &&
+        data.createdAt is timestamp &&
+        isValidDriveFields(data, driveId);
+    }
+
+    function isValidSharedDrive(data, driveId) {
+      return hasOnlyAllowedFields([
+          'id', 'company', 'role', 'packageLpa', 'deadline', 'driveDate',
+          'minCgpa', 'requiredSkills', 'location', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        isValidDriveFields(data, driveId);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users collection: stores role & PII (email).
+    // Self-signup is strictly locked to role == 'student'.
+    // Users cannot escalate or mutate their own role or createdAt.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.role == 'student';
+      allow update: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.role == resource.data.role &&
+        areImmutableFieldsUnchanged(['role', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // Students collection: owner can read/create/update; admins can read all for Placement-Cell Dashboard.
+    match /students/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) &&
+        isValidStudent(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        isValidStudent(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if false;
+
+      // Prep plan & metadata subcollection
+      match /meta/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          isValidMetaPlan(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Quiz attempts subcollection (append-only for owner)
+      match /quizAttempts/{attemptId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidQuizAttempt(request.resource.data, attemptId);
+        allow update, delete: if false;
+      }
+
+      // Placement drive application statuses per student
+      match /applications/{driveId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          isValidApplication(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Student-added custom placement drives
+      match /customDrives/{driveId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidCustomDrive(request.resource.data, driveId);
+        allow update: if isOwner(uid) &&
+          isValidCustomDrive(request.resource.data, driveId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Shared campus placement drives: readable by any authenticated user, writable only by admins.
+    match /placement_drives/{driveId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() &&
+        isValidSharedDrive(request.resource.data, driveId);
+      allow update: if isAdmin() &&
+        isValidSharedDrive(request.resource.data, driveId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
